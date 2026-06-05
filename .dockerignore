@@ -1,0 +1,12 @@
+# Build context for order-service is the repo root — keep it lean.
+.git
+.gitignore
+.claude
+**/target
+**/*.class
+**/*.iml
+.idea
+.vscode
+*.md
+# inventory-service has its own build context; it isn't needed for the Java image.
+services/inventory-service

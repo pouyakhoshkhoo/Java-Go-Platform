@@ -1,0 +1,53 @@
+name: microservices-tracing-demo
+
+services:
+  # Service A — Java 21 / Spring Boot
+  order-service:
+    build:
+      # Repo root, so the shared proto/ directory is in the build context.
+      context: ..
+      dockerfile: services/order-service/Dockerfile
+    image: demo/order-service:latest
+    environment:
+      SPRING_APPLICATION_NAME: order-service
+      INVENTORY_BASE_URL: http://inventory-service:8081
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - otel-collector
+
+  # Service B — Go
+  inventory-service:
+    build:
+      context: ../services/inventory-service
+      dockerfile: Dockerfile
+    image: demo/inventory-service:latest
+    environment:
+      ORDER_BASE_URL: http://order-service:8080
+      OTEL_SERVICE_NAME: inventory-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      DEPLOYMENT_ENVIRONMENT: demo
+    ports:
+      - "8081:8081"
+    depends_on:
+      - otel-collector
+
+  # OpenTelemetry Collector — receives OTLP from both services, forwards to Jaeger.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    depends_on:
+      - jaeger
+
+  # Jaeger all-in-one — OTLP ingestion enabled, UI on 16686.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # Jaeger UI

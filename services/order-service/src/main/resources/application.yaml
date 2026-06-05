@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: order-service
+
+server:
+  port: 8080
+
+# Base URL of inventory-service (Service B). Defaults to localhost for local
+# runs; docker-compose overrides it with the service name.
+inventory:
+  base-url: ${INVENTORY_BASE_URL:http://localhost:8081}
+
+management:
+  tracing:
+    sampling:
+      # Always-on sampling for the demo.
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      # OTLP/HTTP traces endpoint of the OpenTelemetry Collector.
+      endpoint: ${MANAGEMENT_OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+  opentelemetry:
+    resource-attributes:
+      service.version: 0.1.0
+      deployment.environment: demo
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    # Surface the propagated trace/span ids in the console logs.
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

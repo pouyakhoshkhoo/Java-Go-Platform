@@ -1,0 +1,19 @@
+# Java / Maven
+target/
+*.class
+
+# Go build output
+/services/inventory-service/inventory-service
+/services/inventory-service/inventory-service.exe
+
+# Tooling
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NOTE: services/inventory-service/gen/ (generated Go) IS tracked on purpose —
+# the Go Docker build compiles it directly. Regenerate it with `make gen`.

@@ -1,0 +1,30 @@
+version: v2
+
+# `out` paths are resolved relative to the directory where `buf generate` is
+# run (the repo root). See the `gen` target in the top-level Makefile.
+plugins:
+  # --- Go (inventory-service / Service B) ----------------------------------
+  # Uses the locally installed protoc-gen-go (go install
+  # google.golang.org/protobuf/cmd/protoc-gen-go@latest). Buf has its own
+  # protobuf compiler, so no `protoc` binary is required.
+  - local: protoc-gen-go
+    out: services/inventory-service/gen
+    opt: paths=source_relative
+
+  # --- Remote-plugin alternative (no local tooling, needs network) ---------
+  # Buf can run the plugins on the Buf Schema Registry instead of locally:
+  #
+  # - remote: buf.build/protocolbuffers/go
+  #   out: services/inventory-service/gen
+  #   opt: paths=source_relative
+  #
+  # --- Java (order-service / Service A) ------------------------------------
+  # Java types are NOT generated here. They are produced by the Maven
+  # protobuf plugin during the `generate-sources` phase of the order-service
+  # build (the prompt-sanctioned "protobuf build plugin" path), which keeps
+  # the Docker build self-contained (only Maven Central is required, never
+  # the Buf Schema Registry). To generate Java via Buf's remote plugin
+  # instead, remove the Maven plugin and add:
+  #
+  # - remote: buf.build/protocolbuffers/java
+  #   out: services/order-service/src/main/java
