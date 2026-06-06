@@ -1,0 +1,9 @@
+# Generates the typed client for the operations inventory-service CALLS on
+# order-service (the `orders` tag) — used for the B -> A catalog lookup.
+package: demov1
+output: gen/demo/v1/client.gen.go
+generate:
+  client: true
+output-options:
+  include-tags:
+    - orders

@@ -1,0 +1,6 @@
+# Generates the shared DTO structs (all schemas) into the demov1 package.
+# Run from the service directory; see the repo Makefile `gen` target.
+package: demov1
+output: gen/demo/v1/types.gen.go
+generate:
+  models: true

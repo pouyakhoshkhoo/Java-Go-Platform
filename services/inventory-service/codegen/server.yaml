@@ -1,0 +1,12 @@
+# Generates the strict (fully typed) net/http server interface for the
+# operations inventory-service HOSTS (the `inventory` tag). The strict wrapper
+# handles JSON (de)serialization, so handlers deal only in typed request/
+# response objects.
+package: demov1
+output: gen/demo/v1/server.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+output-options:
+  include-tags:
+    - inventory

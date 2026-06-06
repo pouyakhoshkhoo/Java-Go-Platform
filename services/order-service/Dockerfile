@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 
-# --- build stage: compile + generate proto Java types + package fat jar ------
+# --- build stage: generate Java APIs + DTOs from OpenAPI + package fat jar ----
 # Build context is the repo root (see deploy/docker-compose.yml) so the shared
-# proto/ directory is available at the same ../../proto relative path the pom
-# expects.
+# contract/ directory is available at the same ../../contract relative path the
+# pom expects.
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
-COPY proto ./proto
+COPY contract ./contract
 COPY services/order-service ./services/order-service
 WORKDIR /workspace/services/order-service
 RUN mvn -B -ntp clean package -DskipTests
