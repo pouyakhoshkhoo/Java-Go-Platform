@@ -19,20 +19,51 @@
 
     <properties>
         <java.version>21</java.version>
-        <!-- Overrides the protobuf-java version managed by the Spring Boot BOM
-             so the runtime matches the protoc compiler used for codegen. -->
-        <protobuf.version>4.29.3</protobuf.version>
+        <!-- Spring Cloud release train aligned with Spring Boot 3.4.x. -->
+        <spring-cloud.version>2024.0.1</spring-cloud.version>
+        <openapi-generator.version>7.22.0</openapi-generator.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- jakarta.validation API referenced by the generated DTOs (@NotNull). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
         <!-- Brings in the Micrometer Observation + Tracing auto-configuration. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Declarative REST client: the generated InventoryApi interface is
+             turned into a Spring Cloud OpenFeign client (the cross-language
+             "Feign for functions" piece). -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <!-- Observation instrumentation for Feign: creates the client span and
+             injects the W3C traceparent on the outbound A -> B call. -->
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-micrometer</artifactId>
         </dependency>
 
         <!-- Distributed tracing: Micrometer Tracing -> OpenTelemetry bridge,
@@ -46,18 +77,6 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- Protobuf runtime + JSON (used by ProtobufJsonFormatHttpMessageConverter). -->
-        <dependency>
-            <groupId>com.google.protobuf</groupId>
-            <artifactId>protobuf-java</artifactId>
-            <version>${protobuf.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.google.protobuf</groupId>
-            <artifactId>protobuf-java-util</artifactId>
-            <version>${protobuf.version}</version>
-        </dependency>
-
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -67,31 +86,47 @@
 
     <build>
         <finalName>app</finalName>
-        <extensions>
-            <!-- Resolves ${os.detected.classifier} for the protoc binary. -->
-            <extension>
-                <groupId>kr.motd.maven</groupId>
-                <artifactId>os-maven-plugin</artifactId>
-                <version>1.7.1</version>
-            </extension>
-        </extensions>
         <plugins>
-            <!-- Generates Java DTOs from the shared proto contract into
-                 target/generated-sources during the generate-sources phase.
-                 The single source of truth lives in ../../proto. -->
+            <!-- Generates Spring MVC API interfaces + DTO models from the shared
+                 OpenAPI contract into target/generated-sources during the
+                 generate-sources phase. The single source of truth lives in
+                 ../../contract/openapi.yaml.
+
+                 The generated *Api interfaces carry the Spring MVC mapping
+                 annotations and are used BOTH ways: order-service implements
+                 OrdersApi (server side) and declares a @FeignClient that
+                 extends InventoryApi (client side). No HTTP plumbing is
+                 hand-written. -->
             <plugin>
-                <groupId>org.xolstice.maven.plugins</groupId>
-                <artifactId>protobuf-maven-plugin</artifactId>
-                <version>0.6.1</version>
-                <configuration>
-                    <protocArtifact>com.google.protobuf:protoc:${protobuf.version}:exe:${os.detected.classifier}</protocArtifact>
-                    <protoSourceRoot>${project.basedir}/../../proto</protoSourceRoot>
-                </configuration>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>${openapi-generator.version}</version>
                 <executions>
                     <execution>
+                        <id>generate-api</id>
                         <goals>
-                            <goal>compile</goal>
+                            <goal>generate</goal>
                         </goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/../../contract/openapi.yaml</inputSpec>
+                            <generatorName>spring</generatorName>
+                            <library>spring-boot</library>
+                            <apiPackage>com.demo.api</apiPackage>
+                            <modelPackage>com.demo.contract.v1</modelPackage>
+                            <generateSupportingFiles>false</generateSupportingFiles>
+                            <configOptions>
+                                <interfaceOnly>true</interfaceOnly>
+                                <skipDefaultInterface>true</skipDefaultInterface>
+                                <useTags>true</useTags>
+                                <useSpringBoot3>true</useSpringBoot3>
+                                <useResponseEntity>false</useResponseEntity>
+                                <useBeanValidation>false</useBeanValidation>
+                                <openApiNullable>false</openApiNullable>
+                                <documentationProvider>none</documentationProvider>
+                                <annotationLibrary>none</annotationLibrary>
+                                <sourceFolder>src/gen/java</sourceFolder>
+                            </configOptions>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

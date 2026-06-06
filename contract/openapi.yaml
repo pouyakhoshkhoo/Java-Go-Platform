@@ -1,0 +1,179 @@
+openapi: 3.0.3
+
+# ---------------------------------------------------------------------------
+# Single source of truth for BOTH services — DTOs *and* operations (functions).
+#
+# This is the "Feign for a polyglot world" contract: it declares the request/
+# response schemas (like the old proto messages) AND the callable operations
+# (the functions). Strongly-typed clients and server interfaces are generated
+# from it at build time for every language:
+#
+#   * Java (order-service / A): openapi-generator (Maven) produces Spring MVC
+#     server interfaces (`OrdersApi`) to implement, and a Spring Cloud OpenFeign
+#     client (`InventoryApi`) to call — no hand-written HTTP plumbing.
+#   * Go   (inventory-service / B): oapi-codegen produces a strict server
+#     interface to implement and a typed client to call.
+#
+# Wire transport stays plain REST/JSON. Property names are camelCase so the
+# JSON on the wire is identical to the previous Protobuf-JSON mapping.
+# ---------------------------------------------------------------------------
+
+info:
+  title: Order / Inventory Platform API
+  description: >-
+    Cross-service contract for the order-service (A, Java/Spring Boot) and the
+    inventory-service (B, Go). Each operation is tagged with the service that
+    HOSTS it; the other service consumes it through a generated client.
+  version: 0.1.0
+
+tags:
+  - name: orders
+    description: Operations hosted by order-service (Service A).
+  - name: inventory
+    description: Operations hosted by inventory-service (Service B).
+
+paths:
+  /api/orders:
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Place an order (entry point; drives the A -> B -> A call chain).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '200':
+          description: The order outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+
+  /api/orders/catalog/{sku}:
+    get:
+      tags: [orders]
+      operationId: getCatalogItem
+      summary: Catalog lookup (the B -> A hop, called by inventory-service).
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The catalog item for the SKU.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogItem'
+
+  /api/inventory/reserve:
+    post:
+      tags: [inventory]
+      operationId: reserveStock
+      summary: Reserve stock for a SKU (the A -> B hop, called by order-service).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveStockRequest'
+      responses:
+        '200':
+          description: The reservation outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveStockResponse'
+
+  /api/inventory/health:
+    get:
+      tags: [inventory]
+      operationId: getHealth
+      summary: Liveness probe for inventory-service.
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+components:
+  schemas:
+
+    # client -> order-service (A)
+    CreateOrderRequest:
+      type: object
+      required: [customerId, sku, quantity]
+      properties:
+        customerId:
+          type: string
+        sku:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+
+    # order-service (A) -> client
+    OrderResponse:
+      type: object
+      required: [orderId, status, totalPrice]
+      properties:
+        orderId:
+          type: string
+        status:
+          type: string
+          description: CONFIRMED | REJECTED
+        totalPrice:
+          type: number
+          format: double
+
+    # order-service (A) -> inventory-service (B)
+    ReserveStockRequest:
+      type: object
+      required: [sku, quantity]
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+
+    # inventory-service (B) -> order-service (A)
+    ReserveStockResponse:
+      type: object
+      required: [reserved, remaining]
+      properties:
+        reserved:
+          type: boolean
+        remaining:
+          type: integer
+          format: int32
+
+    # inventory-service (B) -> order-service (A) catalog lookup result
+    CatalogItem:
+      type: object
+      required: [sku, name, packSize, unitPrice]
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        packSize:
+          type: integer
+          format: int32
+        unitPrice:
+          type: number
+          format: double
+
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string

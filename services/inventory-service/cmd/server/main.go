@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	demov1 "github.com/demo/inventory-service/gen/demo/v1"
 	"github.com/demo/inventory-service/internal/inventory"
 	"github.com/demo/inventory-service/internal/tracing"
 
@@ -33,13 +34,14 @@ func main() {
 	orderBaseURL := getenv("ORDER_BASE_URL", "http://localhost:8080")
 	svc := inventory.NewService(orderBaseURL)
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/inventory/reserve", svc.Reserve)
-	mux.HandleFunc("GET /api/inventory/health", svc.Health)
+	// Routing + JSON (de)serialization is generated from the OpenAPI contract.
+	// NewStrictHandler adapts the typed StrictServerInterface (implemented by
+	// svc) to net/http; HandlerFromMux registers the generated routes.
+	apiHandler := demov1.HandlerFromMux(demov1.NewStrictHandler(svc, nil), http.NewServeMux())
 
 	// otelhttp wraps the whole mux: it extracts the incoming W3C traceparent,
 	// starts a server span, and makes the trace context available to handlers.
-	handler := otelhttp.NewHandler(mux, "inventory-service",
+	handler := otelhttp.NewHandler(apiHandler, "inventory-service",
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
 			return r.Method + " " + r.URL.Path
 		}),

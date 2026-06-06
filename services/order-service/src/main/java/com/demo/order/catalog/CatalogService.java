@@ -20,11 +20,10 @@ public class CatalogService {
     }
 
     private static CatalogItem item(String sku, String name, int packSize, double unitPrice) {
-        return CatalogItem.newBuilder()
-                .setSku(sku)
-                .setName(name)
-                .setPackSize(packSize)
-                .setUnitPrice(unitPrice)
-                .build();
+        return new CatalogItem()
+                .sku(sku)
+                .name(name)
+                .packSize(packSize)
+                .unitPrice(unitPrice);
     }
 }

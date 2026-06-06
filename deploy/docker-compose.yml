@@ -4,7 +4,7 @@ services:
   # Service A — Java 21 / Spring Boot
   order-service:
     build:
-      # Repo root, so the shared proto/ directory is in the build context.
+      # Repo root, so the shared contract/ directory is in the build context.
       context: ..
       dockerfile: services/order-service/Dockerfile
     image: demo/order-service:latest
